@@ -149,11 +149,10 @@ function updateClockDisplay() {
 updateClockDisplay();                       // show it right away
 setInterval(updateClockDisplay, 60 * 1000); // then refresh every minute
 
-// Whole minutes between now and the shift start.
+// Whole minutes between the clock-in moment and the shift start.
 // Negative = early, positive = late. Exactly 15 is allowed; 16 is not.
-function getMinutesFromShiftStart(shiftValue) {
+function getMinutesFromShiftStart(shiftValue, now = new Date()) {
   const [shiftHour, shiftMinute] = shiftValue.split(":").map(Number);
-  const now = new Date();
   let diff = (now.getHours() * 60 + now.getMinutes()) - (shiftHour * 60 + shiftMinute);
 
   // Handle shifts that cross midnight (for example 11:55 PM vs 12:05 AM).
@@ -178,7 +177,9 @@ function setFieldError(input, message) {
 
 // Returns a list of problems, each with the box it belongs to and its message.
 // An empty list means the form is valid.
-function validateClockIn() {
+// This only checks the form. It never decides Accepted, Flagged, or Rejected;
+// that status always comes from the server response.
+function validateClockIn(clockInMoment) {
   const errors = [];
   const id = employeeId.value.trim();
   const comment = clockInComment.value.trim();
@@ -195,16 +196,18 @@ function validateClockIn() {
     errors.push({ field: departmentSelect, message: "Department is required." });
   }
 
-  // Shift start, then the comment rule for more than 15 minutes early/late
+  // Shift start, then rule 3: more than 15 minutes early or late needs a
+  // comment before submitting. A missing comment is a field error under the
+  // comment box, not a status. The backend will mark the clock-in Flagged.
   if (!isScheduledShiftStartValid(scheduledShiftStart.value)) {
     errors.push({ field: scheduledShiftStart, message: "Shift Scheduled Time is required." });
   } else if (
-    Math.abs(getMinutesFromShiftStart(scheduledShiftStart.value)) > CLOCK_IN_WINDOW_MINUTES &&
+    !isWithinClockInWindow(getMinutesFromShiftStart(scheduledShiftStart.value, clockInMoment)) &&
     comment === ""
   ) {
     errors.push({
       field: clockInComment,
-      message: "A comment is required when clocking in more than 15 minutes early or late."
+      message: "Please add a comment explaining why you're clocking in more than 15 minutes early or late."
     });
   }
 
@@ -241,16 +244,34 @@ if (clockInComment) {
   clockInComment.addEventListener("input", () => setFieldError(clockInComment, ""));
 }
 
-// Called by api.js with the backend result.
-// status: "Accepted", "Flagged", or "Rejected"
-// reason: text explaining the status
-// details: optional object, for example { clockInTimestamp: "..." }
+// Shows a neutral banner when the request could not be completed (the
+// server is not running, fetch failed, or the response was not 2xx).
+// This is not a clock-in result, so it is never labeled "Rejected".
+function showConnectionError() {
+  responseMessage.textContent = "";
+  responseMessage.className = "status-connection";
+
+  const line = document.createElement("p");
+  const strong = document.createElement("strong");
+  strong.textContent = "Connection error: ";
+  line.appendChild(strong);
+  line.appendChild(document.createTextNode(
+    "couldn't reach the clock-in server. Please try again."
+  ));
+  responseMessage.appendChild(line);
+}
+
+// Shows the backend result. app.js never picks the status itself.
+// status: "Accepted", "Flagged", or "Rejected" (clockInStatus from the server)
+// reason: statusReason from the server (empty when Accepted)
+// details: the rest of the response body; extra fields are ignored except
+//          the optional clockInTimestamp and confirmationNumber
 function showResult(status, reason, details) {
-  // If the backend sends no valid status (for example an error body),
-  // show it as Rejected instead of printing "undefined".
+  // A body without a known status is not a real result, so it is shown as
+  // a connection problem instead of being relabeled "Rejected".
   if (!["Accepted", "Flagged", "Rejected"].includes(status)) {
-    status = "Rejected";
-    reason = reason || "Unexpected response from the clock-in service.";
+    showConnectionError();
+    return;
   }
 
   responseMessage.textContent = "";
