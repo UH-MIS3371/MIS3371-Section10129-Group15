@@ -5,16 +5,6 @@ function isEmployeeIdValid(id) {
   return /^EMP-\d{5}$/.test(String(id).trim());
 }
 
-// Work Location is required; the empty placeholder is not a valid choice.
-function isWorkLocationValid(locationValue) {
-  return String(locationValue || "").trim() !== "";
-}
-
-// Scheduled Shift Date is required (HTML date input uses YYYY-MM-DD).
-function isScheduledShiftDateValid(dateValue) {
-  return String(dateValue || "").trim() !== "";
-}
-
 // Scheduled Shift Start is required (HTML time input uses HH:MM).
 function isScheduledShiftStartValid(timeValue) {
   return String(timeValue || "").trim() !== "";
@@ -33,83 +23,12 @@ function isWithinClockInWindow(minutesFromShiftStart) {
 // The HTML loads this script with defer.
 const form = document.querySelector("#clockInForm");
 const employeeId = document.querySelector("#employeeId");
-const workLocation = document.querySelector("#workLocation");
-const scheduledShiftDate = document.querySelector("#scheduledShiftDate");
-const scheduledShiftStart = document.querySelector("#scheduledShiftStart");
-const clockInTimestamp = document.querySelector("#clockInTimestamp");
-const clockInStatus = document.querySelector("#clockInStatus");
-const minutesInput = document.querySelector("#minutesFromShiftStart");
-const punctualityMessage = document.querySelector("#punctualityMessage");
-
-// AWS checkpoint fields and message areas
 const departmentSelect = document.querySelector("#department");
+const scheduledShiftStart = document.querySelector("#scheduledShiftStart");
 const clockInTime = document.querySelector("#clockInTime");
 const clockInComment = document.querySelector("#clockInComment");
 const formMessage = document.querySelector("#formMessage");
 const responseMessage = document.querySelector("#responseMessage");
-
-/* Displays status messages with appropriate styling */
-function showStatus(message) {
-  if (!clockInStatus) return;
-
-  clockInStatus.textContent = message;
-
-  clockInStatus.classList.remove(
-    "status-success",
-    "status-flagged",
-    "status-rejected",
-    "status-submitted"
-  );
-
-  clockInStatus.classList.add("status-message");
-
-  if (message.startsWith("Accepted:")) {
-    clockInStatus.classList.add("status-success");
-  } else if (message.startsWith("Flagged:")) {
-    clockInStatus.classList.add("status-flagged");
-  } else if (
-    message.startsWith("Rejected:") ||
-    message.startsWith("Invalid input:") ||
-    message === "Please select your work location before clocking in."
-  ) {
-    clockInStatus.classList.add("status-rejected");
-  } else if (message.startsWith("Submitted:")) {
-    clockInStatus.classList.add("status-submitted");
-  }
-
-  clockInStatus.hidden = false;
-}
-
-function clearStatusMessages() {
-  if (clockInStatus) {
-    clockInStatus.hidden = true;
-    clockInStatus.textContent = "";
-    clockInStatus.classList.remove(
-      "status-message",
-      "status-success",
-      "status-flagged",
-      "status-rejected",
-      "status-submitted"
-    );
-  }
-
-  if (punctualityMessage) {
-    punctualityMessage.textContent = "";
-    punctualityMessage.className = "";
-  }
-}
-
-// Formats the system date and time.
-function formatLocalDateTime(date) {
-  const pad = (value) => String(value).padStart(2, "0");
-
-  return date.getFullYear() + "-" +
-    pad(date.getMonth() + 1) + "-" +
-    pad(date.getDate()) + "T" +
-    pad(date.getHours()) + ":" +
-    pad(date.getMinutes()) + ":" +
-    pad(date.getSeconds());
-}
 
 // ==========================================
 // Employee ID Live Validation
@@ -198,11 +117,6 @@ if (employeeId) {
 
     const id = employeeId.value.trim();
 
-    // Clear the previous timestamp if the employee ID changes.
-    if (clockInTimestamp) {
-      clockInTimestamp.value = "";
-    }
-
     if (!id || id === EMPLOYEE_ID_PREFIX) {
       setFieldError(employeeId, "Employee ID is required.");
     } else if (!isEmployeeIdValid(id)) {
@@ -216,46 +130,6 @@ if (employeeId) {
 // Auto-fill "EMP-" as soon as the page opens
 if (employeeId && employeeId.value.trim() === "") {
   employeeId.value = EMPLOYEE_ID_PREFIX;
-}
-
-// ==========================================
-// Punctuality Check (Test Input)
-// ==========================================
-
-if (minutesInput && punctualityMessage) {
-
-  function updatePunctualityFeedback() {
-    const raw = minutesInput.value.trim();
-
-    if (raw === "") {
-      punctualityMessage.textContent = "";
-      punctualityMessage.className = "";
-      return;
-    }
-
-    const message = evaluateClockInTime(Number(raw));
-
-    punctualityMessage.textContent = message;
-
-    punctualityMessage.classList.remove(
-      "status-success",
-      "status-flagged",
-      "status-rejected"
-    );
-
-    punctualityMessage.classList.add("status-message");
-
-    if (message.startsWith("Accepted:")) {
-      punctualityMessage.classList.add("status-success");
-    } else if (message.startsWith("Flagged:")) {
-      punctualityMessage.classList.add("status-flagged");
-    } else {
-      punctualityMessage.classList.add("status-rejected");
-    }
-  }
-
-  minutesInput.addEventListener("input", updatePunctualityFeedback);
-  minutesInput.addEventListener("change", updatePunctualityFeedback);
 }
 
 // ==========================================
@@ -422,7 +296,6 @@ if (form && employeeId) {
     event.preventDefault();
 
     updateClockDisplay();             // show the time of this submit
-    clearStatusMessages();            // hides the live Employee ID message
     responseMessage.textContent = "";
     responseMessage.className = "";
 
@@ -452,13 +325,9 @@ if (form && employeeId) {
   // ==========================================
 
   form.addEventListener("reset", () => {
-    // Native reset clears form inputs; also clear the separate punctuality
-    // test input and status messages after the browser finishes resetting.
+    // Native reset clears form inputs; clear our messages after the
+    // browser finishes resetting.
     setTimeout(() => {
-      if (minutesInput) {
-        minutesInput.value = "";
-      }
-      clearStatusMessages();
       formMessage.textContent = "";
       responseMessage.textContent = "";
       responseMessage.className = "";
