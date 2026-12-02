@@ -235,33 +235,25 @@ if (clockInComment) {
   clockInComment.addEventListener("input", () => setFieldError(clockInComment, ""));
 }
 
-// Shows a neutral banner when the request could not be completed (the
-// server is not running, fetch failed, or the response was not 2xx).
-// This is not a clock-in result, so it is never labeled "Rejected".
-function showConnectionError() {
+// Called by api.js when the server can't be reached or answers with an
+// error, for example "Connection error: couldn't reach the clock-in server.
+// Please try again." This is not a clock-in result, so it uses its own
+// neutral style and is never shown as "Rejected".
+function showConnectionError(message) {
   responseMessage.textContent = "";
-  responseMessage.className = "status-connection";
-
-  const line = document.createElement("p");
-  const strong = document.createElement("strong");
-  strong.textContent = "Connection error: ";
-  line.appendChild(strong);
-  line.appendChild(document.createTextNode(
-    "couldn't reach the clock-in server. Please try again."
-  ));
-  responseMessage.appendChild(line);
+  responseMessage.className = "status-connection-error";
+  responseMessage.textContent = message;
 }
 
-// Shows the backend result. app.js never picks the status itself.
-// status: "Accepted", "Flagged", or "Rejected" (clockInStatus from the server)
-// reason: statusReason from the server (empty when Accepted)
-// details: the rest of the response body; extra fields are ignored except
-//          the optional clockInTimestamp and confirmationNumber
+// Called by api.js with the backend result.
+// status: "Accepted", "Flagged", or "Rejected"
+// reason: text explaining the status
+// details: optional object, for example { clockInTimestamp: "..." }
 function showResult(status, reason, details) {
-  // A body without a known status is not a real result, so it is shown as
-  // a connection problem instead of being relabeled "Rejected".
+  // app.js never picks a status itself. A response without a known status
+  // is shown as a connection problem instead of being turned into "Rejected".
   if (!["Accepted", "Flagged", "Rejected"].includes(status)) {
-    showConnectionError();
+    showConnectionError("Unexpected response from the clock-in server. Please try again.");
     return;
   }
 
