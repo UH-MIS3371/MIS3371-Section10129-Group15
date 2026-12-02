@@ -10,12 +10,6 @@ function isScheduledShiftStartValid(timeValue) {
   return String(timeValue || "").trim() !== "";
 }
 
-// Negative minutes = early; positive minutes = late.
-function isWithinClockInWindow(minutesFromShiftStart) {
-  return Number.isInteger(minutesFromShiftStart) &&
-    Math.abs(minutesFromShiftStart) <= CLOCK_IN_WINDOW_MINUTES;
-}
-
 // ==========================================
 // Page Behavior
 // ==========================================
@@ -149,10 +143,11 @@ function updateClockDisplay() {
 updateClockDisplay();                       // show it right away
 setInterval(updateClockDisplay, 60 * 1000); // then refresh every minute
 
-// Whole minutes between the clock-in moment and the shift start.
+// Whole minutes between now and the shift start.
 // Negative = early, positive = late. Exactly 15 is allowed; 16 is not.
-function getMinutesFromShiftStart(shiftValue, now = new Date()) {
+function getMinutesFromShiftStart(shiftValue) {
   const [shiftHour, shiftMinute] = shiftValue.split(":").map(Number);
+  const now = new Date();
   let diff = (now.getHours() * 60 + now.getMinutes()) - (shiftHour * 60 + shiftMinute);
 
   // Handle shifts that cross midnight (for example 11:55 PM vs 12:05 AM).
@@ -177,9 +172,7 @@ function setFieldError(input, message) {
 
 // Returns a list of problems, each with the box it belongs to and its message.
 // An empty list means the form is valid.
-// This only checks the form. It never decides Accepted, Flagged, or Rejected;
-// that status always comes from the server response.
-function validateClockIn(clockInMoment) {
+function validateClockIn() {
   const errors = [];
   const id = employeeId.value.trim();
   const comment = clockInComment.value.trim();
@@ -196,18 +189,16 @@ function validateClockIn(clockInMoment) {
     errors.push({ field: departmentSelect, message: "Department is required." });
   }
 
-  // Shift start, then rule 3: more than 15 minutes early or late needs a
-  // comment before submitting. A missing comment is a field error under the
-  // comment box, not a status. The backend will mark the clock-in Flagged.
+  // Shift start, then the comment rule for more than 15 minutes early/late
   if (!isScheduledShiftStartValid(scheduledShiftStart.value)) {
     errors.push({ field: scheduledShiftStart, message: "Shift Scheduled Time is required." });
   } else if (
-    !isWithinClockInWindow(getMinutesFromShiftStart(scheduledShiftStart.value, clockInMoment)) &&
+    Math.abs(getMinutesFromShiftStart(scheduledShiftStart.value)) > CLOCK_IN_WINDOW_MINUTES &&
     comment === ""
   ) {
     errors.push({
       field: clockInComment,
-      message: "Please add a comment explaining why you're clocking in more than 15 minutes early or late."
+      message: "A comment is required when clocking in more than 15 minutes early or late."
     });
   }
 
