@@ -198,18 +198,6 @@ function processClockIn(request, now = new Date()) {
   const hasComment =
     typeof comment === "string" && comment.trim().length > 0;
 
-  // Rule 7: A comment is required outside the time window.
-  if (outsideWindow && !hasComment) {
-    return {
-      httpStatus: 400,
-      result: reject(
-        "A comment is required when clocking in more than 15 minutes early or late.",
-        minutesFromShiftStart,
-        employee.name
-      )
-    };
-  }
-
   // Rule 9: Comment length validation.
   if (typeof comment !== "string" || comment.length > 250) {
     return {
@@ -222,11 +210,14 @@ function processClockIn(request, now = new Date()) {
     };
   }
 
-  // Rule 8: Outside the window with a comment.
+  // Rules 7 and 8 (BR-3/4): outside the window is Flagged for manager review.
+  // The form requires a comment first, but a missing comment never turns
+  // this into Rejected; the reason just notes that no comment was given.
   if (outsideWindow) {
-    const reason = minutesFromShiftStart < 0
+    const reason = (minutesFromShiftStart < 0
       ? "Clock-in more than 15 minutes early"
-      : "Clock-in more than 15 minutes late";
+      : "Clock-in more than 15 minutes late") +
+      (hasComment ? "" : " (no comment provided)");
 
     return {
       httpStatus: 200,
@@ -363,14 +354,11 @@ async function handler(event, context, options = {}) {
   try {
     const db = options.db || getDefaultDb();
 
-    // Rule 6: Prevent duplicate clock-ins (checked in DynamoDB).
+    // Rule 6 (BR-5): an open clock-in for the same employee and day is
+    // Flagged for manager review (checked in DynamoDB). It is still saved.
     if (await db.hasClockInOnDate(request.employeeId, clockInDate)) {
-      return jsonResponse(400, {
-        confirmationNumber: null,
-        ...result,
-        clockInStatus: "Rejected",
-        statusReason: "Employee already has an open clock-in."
-      });
+      result.clockInStatus = "Flagged";
+      result.statusReason = "Employee already has an open clock-in.";
     }
 
     const confirmationNumber = generateConfirmationNumber(clockInDate);

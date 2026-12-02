@@ -103,12 +103,29 @@ test("Accepted: 15 minutes late", () => {
 });
 
 // Outside the allowed window.
-test("Rejected: 16 minutes late without comment", () => {
-  expectResult({ scheduledShiftStart: "07:44" }, {
-    clockInStatus: "Rejected",
-    statusReason:
-      "A comment is required when clocking in more than 15 minutes early or late.",
+// BR-3/4: a missing comment is still Flagged, never Rejected.
+test("Flagged: 16 minutes late without comment", () => {
+  const actual = expectResult({ scheduledShiftStart: "07:44" }, {
+    clockInStatus: "Flagged",
+    statusReason: "Clock-in more than 15 minutes late (no comment provided)",
     minutesFromShiftStart: 16
+  });
+
+  assert.equal(actual.httpStatus, 200);
+});
+
+test("Flagged: 16 minutes early without comment", () => {
+  expectResult({ scheduledShiftStart: "08:16" }, {
+    clockInStatus: "Flagged",
+    statusReason: "Clock-in more than 15 minutes early (no comment provided)",
+    minutesFromShiftStart: -16
+  });
+});
+
+test("Flagged: whitespace-only comment counts as no comment", () => {
+  expectResult({ scheduledShiftStart: "07:44", clockInComment: "   " }, {
+    clockInStatus: "Flagged",
+    statusReason: "Clock-in more than 15 minutes late (no comment provided)"
   });
 });
 
@@ -261,16 +278,18 @@ test("Confirmation numbers are unique", async () => {
   assert.notEqual(first.body.confirmationNumber, second.body.confirmationNumber);
 });
 
-test("HTTP 400: duplicate clock-in for the same employee and day", async () => {
+// BR-5: an open clock-in is Flagged for manager review and still saved.
+test("Flagged: duplicate clock-in for the same employee and day", async () => {
   const db = createFakeDb();
   await callHandler(BASE_REQUEST, db);
   const { statusCode, body } = await callHandler(BASE_REQUEST, db);
 
-  assert.equal(statusCode, 400);
-  assert.equal(body.clockInStatus, "Rejected");
+  assert.equal(statusCode, 200);
+  assert.equal(body.clockInStatus, "Flagged");
   assert.equal(body.statusReason, "Employee already has an open clock-in.");
-  assert.equal(body.confirmationNumber, null);
-  assert.equal(db.items.length, 1);
+  assert.ok(body.confirmationNumber);
+  assert.equal(db.items.length, 2);
+  assert.equal(db.items[1].clockInStatus, "Flagged");
 });
 
 test("Accepted: same employee may clock in on a different day", async () => {
