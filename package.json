@@ -1,0 +1,20 @@
+{
+  "name": "halle-clock-in",
+  "version": "1.0.0",
+  "private": true,
+  "description": "HALLE Clock-In System, MIS 3371 Group 15. Local Express server that runs backend/backend.js.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node backend/test-backend.js && node --test server.test.js && node backend/lambda/test-lambda.js",
+    "test:backend": "node backend/test-backend.js",
+    "test:server": "node --test server.test.js",
+    "test:lambda": "node backend/lambda/test-lambda.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}
