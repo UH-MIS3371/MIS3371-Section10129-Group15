@@ -449,6 +449,12 @@
      --ico: var(--i-x);
      color: var(--bad-text); background: var(--bad-bg); border-color: var(--bad-line); border-left-color: var(--bad);
    }
+
+   /* Connection error: not a clock-in result, so it uses a neutral dashed banner */
+   #responseMessage.status-connection-error {
+     --ico: var(--i-info);
+     color: var(--ink); background: #f3f4f1; border-style: dashed; border-color: var(--line-strong); border-left: 8px solid var(--line-strong);
+   }
    
    /* ---------- 12. Footer ---------- */
    footer {

@@ -5,98 +5,9 @@ function isEmployeeIdValid(id) {
   return /^EMP-\d{5}$/.test(String(id).trim());
 }
 
-// Work Location is required; the empty placeholder is not a valid choice.
-function isWorkLocationValid(locationValue) {
-  return String(locationValue || "").trim() !== "";
-}
-
-// Scheduled Shift Date is required (HTML date input uses YYYY-MM-DD).
-function isScheduledShiftDateValid(dateValue) {
-  return String(dateValue || "").trim() !== "";
-}
-
 // Scheduled Shift Start is required (HTML time input uses HH:MM).
 function isScheduledShiftStartValid(timeValue) {
   return String(timeValue || "").trim() !== "";
-}
-
-// Negative minutes = early; positive minutes = late.
-function isWithinClockInWindow(minutesFromShiftStart) {
-  return Number.isInteger(minutesFromShiftStart) &&
-    Math.abs(minutesFromShiftStart) <= CLOCK_IN_WINDOW_MINUTES;
-}
-
-// Rule 3: Demonstrates when a clock-in should be Rejected.
-// Actual employment and schedule checks happen in the backend.
-function isClockInRejected(employmentStatus, hasScheduledShift) {
-  return employmentStatus !== "Active" || hasScheduledShift === false;
-}
-
-// This rule is demonstrated with the Week 6 test input, not a real schedule.
-function evaluateClockInTime(minutesFromShiftStart) {
-  if (!Number.isInteger(minutesFromShiftStart)) {
-    return "Invalid input: Enter a whole number of minutes and try again.";
-  }
-
-  if (!isWithinClockInWindow(minutesFromShiftStart)) {
-    const direction = minutesFromShiftStart < 0 ? "early" : "late";
-
-    return "Flagged: Clock-in more than 15 minutes " + direction +
-      ". Please speak to your manager.";
-  }
-
-  return "Accepted: Clock-in is within the 15-minute window.";
-}
-
-// ==========================================
-// Boundary Testing
-// ==========================================
-
-const timingTests = [
-  { minutes: -16, expected: "Flagged" },
-  { minutes: -15, expected: "Accepted" },
-  { minutes: -14, expected: "Accepted" },
-  { minutes: 14, expected: "Accepted" },
-  { minutes: 15, expected: "Accepted" },
-  { minutes: 16, expected: "Flagged" }
-];
-
-for (const test of timingTests) {
-  const actual = evaluateClockInTime(test.minutes).split(":")[0];
-
-  console.log("Timing test " + test.minutes + " minutes: " +
-    (actual === test.expected ? "PASS" : "FAIL") +
-    " (expected " + test.expected + ", actual " + actual + ")");
-}
-
-// ==========================================
-// Rejected Business Rule Tests
-// ==========================================
-
-const rejectionTests = [
-  {
-    name: "Inactive employee",
-    employmentStatus: "Inactive",
-    hasScheduledShift: true,
-    expected: "Rejected"
-  },
-  {
-    name: "Employee without scheduled shift",
-    employmentStatus: "Active",
-    hasScheduledShift: false,
-    expected: "Rejected"
-  }
-];
-
-for (const test of rejectionTests) {
-  const actual = isClockInRejected(
-    test.employmentStatus,
-    test.hasScheduledShift
-  ) ? "Rejected" : "Not Rejected";
-
-  console.log(test.name + ": " +
-    (actual === test.expected ? "PASS" : "FAIL") +
-    " (expected " + test.expected + ", actual " + actual + ")");
 }
 
 // ==========================================
@@ -106,83 +17,12 @@ for (const test of rejectionTests) {
 // The HTML loads this script with defer.
 const form = document.querySelector("#clockInForm");
 const employeeId = document.querySelector("#employeeId");
-const workLocation = document.querySelector("#workLocation");
-const scheduledShiftDate = document.querySelector("#scheduledShiftDate");
-const scheduledShiftStart = document.querySelector("#scheduledShiftStart");
-const clockInTimestamp = document.querySelector("#clockInTimestamp");
-const clockInStatus = document.querySelector("#clockInStatus");
-const minutesInput = document.querySelector("#minutesFromShiftStart");
-const punctualityMessage = document.querySelector("#punctualityMessage");
-
-// AWS checkpoint fields and message areas
 const departmentSelect = document.querySelector("#department");
+const scheduledShiftStart = document.querySelector("#scheduledShiftStart");
 const clockInTime = document.querySelector("#clockInTime");
 const clockInComment = document.querySelector("#clockInComment");
 const formMessage = document.querySelector("#formMessage");
 const responseMessage = document.querySelector("#responseMessage");
-
-/* Displays status messages with appropriate styling */
-function showStatus(message) {
-  if (!clockInStatus) return;
-
-  clockInStatus.textContent = message;
-
-  clockInStatus.classList.remove(
-    "status-success",
-    "status-flagged",
-    "status-rejected",
-    "status-submitted"
-  );
-
-  clockInStatus.classList.add("status-message");
-
-  if (message.startsWith("Accepted:")) {
-    clockInStatus.classList.add("status-success");
-  } else if (message.startsWith("Flagged:")) {
-    clockInStatus.classList.add("status-flagged");
-  } else if (
-    message.startsWith("Rejected:") ||
-    message.startsWith("Invalid input:") ||
-    message === "Please select your work location before clocking in."
-  ) {
-    clockInStatus.classList.add("status-rejected");
-  } else if (message.startsWith("Submitted:")) {
-    clockInStatus.classList.add("status-submitted");
-  }
-
-  clockInStatus.hidden = false;
-}
-
-function clearStatusMessages() {
-  if (clockInStatus) {
-    clockInStatus.hidden = true;
-    clockInStatus.textContent = "";
-    clockInStatus.classList.remove(
-      "status-message",
-      "status-success",
-      "status-flagged",
-      "status-rejected",
-      "status-submitted"
-    );
-  }
-
-  if (punctualityMessage) {
-    punctualityMessage.textContent = "";
-    punctualityMessage.className = "";
-  }
-}
-
-// Formats the system date and time.
-function formatLocalDateTime(date) {
-  const pad = (value) => String(value).padStart(2, "0");
-
-  return date.getFullYear() + "-" +
-    pad(date.getMonth() + 1) + "-" +
-    pad(date.getDate()) + "T" +
-    pad(date.getHours()) + ":" +
-    pad(date.getMinutes()) + ":" +
-    pad(date.getSeconds());
-}
 
 // ==========================================
 // Employee ID Live Validation
@@ -271,11 +111,6 @@ if (employeeId) {
 
     const id = employeeId.value.trim();
 
-    // Clear the previous timestamp if the employee ID changes.
-    if (clockInTimestamp) {
-      clockInTimestamp.value = "";
-    }
-
     if (!id || id === EMPLOYEE_ID_PREFIX) {
       setFieldError(employeeId, "Employee ID is required.");
     } else if (!isEmployeeIdValid(id)) {
@@ -289,46 +124,6 @@ if (employeeId) {
 // Auto-fill "EMP-" as soon as the page opens
 if (employeeId && employeeId.value.trim() === "") {
   employeeId.value = EMPLOYEE_ID_PREFIX;
-}
-
-// ==========================================
-// Punctuality Check (Test Input)
-// ==========================================
-
-if (minutesInput && punctualityMessage) {
-
-  function updatePunctualityFeedback() {
-    const raw = minutesInput.value.trim();
-
-    if (raw === "") {
-      punctualityMessage.textContent = "";
-      punctualityMessage.className = "";
-      return;
-    }
-
-    const message = evaluateClockInTime(Number(raw));
-
-    punctualityMessage.textContent = message;
-
-    punctualityMessage.classList.remove(
-      "status-success",
-      "status-flagged",
-      "status-rejected"
-    );
-
-    punctualityMessage.classList.add("status-message");
-
-    if (message.startsWith("Accepted:")) {
-      punctualityMessage.classList.add("status-success");
-    } else if (message.startsWith("Flagged:")) {
-      punctualityMessage.classList.add("status-flagged");
-    } else {
-      punctualityMessage.classList.add("status-rejected");
-    }
-  }
-
-  minutesInput.addEventListener("input", updatePunctualityFeedback);
-  minutesInput.addEventListener("change", updatePunctualityFeedback);
 }
 
 // ==========================================
@@ -440,16 +235,26 @@ if (clockInComment) {
   clockInComment.addEventListener("input", () => setFieldError(clockInComment, ""));
 }
 
+// Called by api.js when the server can't be reached or answers with an
+// error, for example "Connection error: couldn't reach the clock-in server.
+// Please try again." This is not a clock-in result, so it uses its own
+// neutral style and is never shown as "Rejected".
+function showConnectionError(message) {
+  responseMessage.textContent = "";
+  responseMessage.className = "status-connection-error";
+  responseMessage.textContent = message;
+}
+
 // Called by api.js with the backend result.
 // status: "Accepted", "Flagged", or "Rejected"
 // reason: text explaining the status
 // details: optional object, for example { clockInTimestamp: "..." }
 function showResult(status, reason, details) {
-  // If the backend sends no valid status (for example an error body),
-  // show it as Rejected instead of printing "undefined".
+  // app.js never picks a status itself. A response without a known status
+  // is shown as a connection problem instead of being turned into "Rejected".
   if (!["Accepted", "Flagged", "Rejected"].includes(status)) {
-    status = "Rejected";
-    reason = reason || "Unexpected response from the clock-in service.";
+    showConnectionError("Unexpected response from the clock-in server. Please try again.");
+    return;
   }
 
   responseMessage.textContent = "";
@@ -495,7 +300,6 @@ if (form && employeeId) {
     event.preventDefault();
 
     updateClockDisplay();             // show the time of this submit
-    clearStatusMessages();            // hides the live Employee ID message
     responseMessage.textContent = "";
     responseMessage.className = "";
 
@@ -525,13 +329,9 @@ if (form && employeeId) {
   // ==========================================
 
   form.addEventListener("reset", () => {
-    // Native reset clears form inputs; also clear the separate punctuality
-    // test input and status messages after the browser finishes resetting.
+    // Native reset clears form inputs; clear our messages after the
+    // browser finishes resetting.
     setTimeout(() => {
-      if (minutesInput) {
-        minutesInput.value = "";
-      }
-      clearStatusMessages();
       formMessage.textContent = "";
       responseMessage.textContent = "";
       responseMessage.className = "";
@@ -607,9 +407,13 @@ if (form && employeeId) {
          String(transaction.clockInStatus || "accepted").toLowerCase();
  
      } catch (error) {
-       lookupResult.textContent = error.message ||
+       const lookupMessage = error.message ||
          "Unable to retrieve the transaction.";
-       lookupResult.className = "status-rejected";
+       lookupResult.textContent = lookupMessage;
+       // Connection problems get the neutral style; "not found" keeps the red one.
+       lookupResult.className = lookupMessage.startsWith("Connection error")
+         ? "status-connection-error"
+         : "status-rejected";
      } finally {
        if (lookupButton) lookupButton.disabled = false;
      }
