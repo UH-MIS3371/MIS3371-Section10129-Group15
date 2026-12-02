@@ -136,33 +136,14 @@ if (employeeId && employeeId.value.trim() === "") {
 // AWS Checkpoint: live clock, validation, result display
 // ==========================================
 
-// Shows the current time in the read-only Clock-In Time box and returns
-// that moment, so the submitted clockInTime matches what the employee saw.
+// Shows the current time in the read-only Clock-In Time box.
 function updateClockDisplay() {
-  const now = new Date();
-  if (!clockInTime) return now;
+  if (!clockInTime) return;
 
-  clockInTime.value = now.toLocaleTimeString([], {
+  clockInTime.value = new Date().toLocaleTimeString([], {
     hour: "numeric",
     minute: "2-digit"
   });
-  return now;
-}
-
-// ISO 8601 with the local timezone offset, for example
-// 2026-12-02T08:04:00-06:00 (the API contract's clockInTime format).
-function toIsoWithOffset(date) {
-  const pad = (value) => String(Math.floor(Math.abs(value))).padStart(2, "0");
-  const offsetMinutes = -date.getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-
-  return date.getFullYear() + "-" +
-    pad(date.getMonth() + 1) + "-" +
-    pad(date.getDate()) + "T" +
-    pad(date.getHours()) + ":" +
-    pad(date.getMinutes()) + ":" +
-    pad(date.getSeconds()) +
-    sign + pad(offsetMinutes / 60) + ":" + pad(offsetMinutes % 60);
 }
 
 updateClockDisplay();                       // show it right away
@@ -335,22 +316,21 @@ if (form && employeeId) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
 
-    const clockInMoment = updateClockDisplay(); // the time of this submit
+    updateClockDisplay();             // show the time of this submit
     responseMessage.textContent = "";
     responseMessage.className = "";
 
-    const errors = validateClockIn(clockInMoment);
+    const errors = validateClockIn();
     showFormErrors(errors);
     if (errors.length > 0) {
       return; // stop here: do not call the backend with bad data
     }
 
-    // Exactly the four fields in the API contract. Scheduled shift start is
-    // only used above for the comment check; the backend looks up the shift.
+    // Send only these four fields; the backend sets the clock-in time.
     const data = {
       employeeId: employeeId.value.trim(),
       department: departmentSelect.value,
-      clockInTime: toIsoWithOffset(clockInMoment),
+      scheduledShiftStart: scheduledShiftStart.value,
       clockInComment: clockInComment.value.trim()
     };
 
