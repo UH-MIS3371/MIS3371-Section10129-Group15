@@ -407,9 +407,13 @@ if (form && employeeId) {
          String(transaction.clockInStatus || "accepted").toLowerCase();
  
      } catch (error) {
-       lookupResult.textContent = error.message ||
+       const lookupMessage = error.message ||
          "Unable to retrieve the transaction.";
-       lookupResult.className = "status-rejected";
+       lookupResult.textContent = lookupMessage;
+       // Connection problems get the neutral style; "not found" keeps the red one.
+       lookupResult.className = lookupMessage.startsWith("Connection error")
+         ? "status-connection-error"
+         : "status-rejected";
      } finally {
        if (lookupButton) lookupButton.disabled = false;
      }
